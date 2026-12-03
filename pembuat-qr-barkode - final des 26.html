@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pembuat Kode QR &amp; Barkode</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.1/dist/bwip-js-min.js"></script>
+<style>
+:root{
+  --bg:#f4f6fb;--card:#ffffff;--text:#1b2233;--muted:#667088;--line:#dde2ee;
+  --accent:#2563eb;--accent-d:#1d4ed8;--danger:#dc2626;--ok:#16a34a;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1420;--card:#171d2c;--text:#e8ecf7;--muted:#9aa5bf;--line:#2a3350;--accent:#3b82f6;--accent-d:#2563eb}
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-weight:600;font-size:.9rem;margin:14px 0 6px}
+label:first-child{margin-top:0}
+input[type=text],input[type=number],input[type=password],select,textarea{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+textarea{resize:vertical;min-height:80px}
+input[type=color]{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:3px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{font-size:.8rem;color:var(--muted);margin-top:4px}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:560px){.types{grid-template-columns:repeat(2,1fr)}}
+.types button{padding:10px 6px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;cursor:pointer;font:inherit;font-weight:600;font-size:.85rem}
+.types button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--accent-d)}
+.btn.sec{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.btn.sec:hover{border-color:var(--accent)}
+.btn.big{width:100%;margin-top:18px;padding:13px}
+.err{background:rgba(220,38,38,.12);color:var(--danger);border:1px solid rgba(220,38,38,.35);padding:10px 12px;border-radius:10px;margin-top:14px;font-size:.9rem;display:none}
+.preview{display:flex;align-items:center;justify-content:center;min-height:260px;background:#fff;border:1px dashed var(--line);border-radius:12px;padding:12px;overflow:auto}
+.preview img{max-width:100%;height:auto;display:block}
+.empty{color:#8a93a8;text-align:center;font-size:.9rem}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.thumb{display:flex;align-items:center;gap:10px;margin-top:8px}
+.thumb img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.hidden{display:none!important}
+code,textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:.78rem}
+textarea.code{min-height:120px;white-space:pre;overflow:auto}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ok);color:#fff;padding:9px 16px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pembuat Kode QR &amp; Barkode</h1>
+  <p class="sub">Pilih jenis, isi data, lalu klik <b>Hasilkan</b>. Hasil bisa diunduh atau disalin sebagai kode.</p>
+
+  <div class="grid">
+    <!-- INPUT -->
+    <div class="card">
+      <label>1. Jenis kode</label>
+      <div class="types" id="types">
+        <button type="button" data-t="qr" class="on">Kode QR</button>
+        <button type="button" data-t="datamatrix">Data Matrix</button>
+        <button type="button" data-t="ean13">EAN-13</button>
+        <button type="button" data-t="code128">Code 128</button>
+      </div>
+
+      <!-- QR -->
+      <div id="qrBox">
+        <label for="qrKind">Jenis isi QR</label>
+        <select id="qrKind">
+          <option value="text">Teks / URL</option>
+          <option value="email">Email</option>
+          <option value="phone">Telepon</option>
+          <option value="sms">SMS</option>
+          <option value="wa">WhatsApp</option>
+          <option value="wifi">WiFi</option>
+          <option value="vcard">Kontak (vCard)</option>
+          <option value="geo">Lokasi (koordinat)</option>
+        </select>
+        <div id="qrFields"></div>
+
+        <label for="logoFile">Gambar di tengah QR (opsional)</label>
+        <input type="file" id="logoFile" accept="image/*">
+        <div class="hint">Gambar harus berbanding <b>1:1</b> (persegi, misalnya 500×500). Jika tidak persegi, akan ditolak.</div>
+        <div class="thumb hidden" id="logoThumb">
+          <img id="logoImg" alt="Pratinjau gambar">
+          <button type="button" class="btn sec" id="logoRemove">Hapus gambar</button>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="ecc">Koreksi kesalahan</label>
+            <select id="ecc">
+              <option value="L">L (7%)</option>
+              <option value="M">M (15%)</option>
+              <option value="Q">Q (25%)</option>
+              <option value="H" selected>H (30%)</option>
+            </select>
+          </div>
+          <div>
+            <label for="logoSize">Ukuran gambar</label>
+            <select id="logoSize">
+              <option value="0.18">Kecil</option>
+              <option value="0.22" selected>Sedang</option>
+              <option value="0.26">Besar</option>
+            </select>
+          </div>
+        </div>
+        <div class="hint">Dengan gambar di tengah, koreksi otomatis dinaikkan ke H agar tetap bisa dipindai.</div>
+      </div>
+
+      <!-- Non QR -->
+      <div id="otherBox" class="hidden">
+        <label for="otherText" id="otherLabel">Isi data</label>
+        <textarea id="otherText" placeholder=""></textarea>
+        <div class="hint" id="otherHint"></div>
+        <label id="hideTextWrap" class="hidden" style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="hideText" checked style="width:auto">
+          Sembunyikan teks di bawah kode (kode bersih)
+        </label>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="fg">Warna kode</label>
+          <input type="color" id="fg" value="#000000">
+        </div>
+        <div>
+          <label for="bg">Warna latar</label>
+          <input type="color" id="bg" value="#ffffff">
+        </div>
+      </div>
+
+      <label for="fmt">2. Format hasil</label>
+      <select id="fmt">
+        <option value="png">PNG</option>
+        <option value="jpg">JPG</option>
+        <option value="svg">SVG</option>
+      </select>
+
+      <button type="button" class="btn big" id="go">Hasilkan</button>
+      <div class="err" id="err"></div>
+    </div>
+
+    <!-- OUTPUT -->
+    <div class="card">
+      <label>Hasil</label>
+      <div class="preview" id="preview"><div class="empty">Hasil akan tampil di sini</div></div>
+      <div class="actions hidden" id="actions">
+        <button type="button" class="btn" id="dl">Unduh</button>
+        <button type="button" class="btn sec" id="copyCode">Salin kode</button>
+        <button type="button" class="btn sec" id="copyImg">Salin gambar</button>
+      </div>
+      <div id="codeBox" class="hidden">
+        <label for="codeOut" id="codeLabel">Kode</label>
+        <textarea id="codeOut" class="code" readonly></textarea>
+        <div class="hint" id="codeHint"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  let type = "qr";
+  let logoData = null;      // data URI gambar tengah
+  let current = null;       // {svg, blob, dataUri, fmt, filename}
+
+  /* ---------- Field QR dinamis ---------- */
+  const kinds = {
+    text:[{id:"v",label:"Teks atau URL",area:true,ph:"https://contoh.com"}],
+    email:[{id:"to",label:"Alamat email",ph:"nama@contoh.com"},{id:"sub",label:"Subjek (opsional)"},{id:"body",label:"Isi pesan (opsional)",area:true}],
+    phone:[{id:"tel",label:"Nomor telepon",ph:"+628123456789"}],
+    sms:[{id:"tel",label:"Nomor tujuan",ph:"+628123456789"},{id:"msg",label:"Isi SMS",area:true}],
+    wa:[{id:"tel",label:"Nomor WhatsApp (kode negara, tanpa +)",ph:"628123456789"},{id:"msg",label:"Pesan (opsional)",area:true}],
+    wifi:[{id:"ssid",label:"Nama WiFi (SSID)"},{id:"pass",label:"Kata sandi",type:"password"},{id:"enc",label:"Keamanan",select:["WPA","WEP","nopass"]},{id:"hid",label:"Jaringan tersembunyi",select:["tidak","ya"]}],
+    vcard:[{id:"name",label:"Nama lengkap"},{id:"org",label:"Organisasi (opsional)"},{id:"title",label:"Jabatan (opsional)"},{id:"tel",label:"Telepon"},{id:"mail",label:"Email"},{id:"url",label:"Situs web (opsional)"},{id:"adr",label:"Alamat (opsional)"}],
+    geo:[{id:"lat",label:"Lintang (latitude)",ph:"-6.9667"},{id:"lng",label:"Bujur (longitude)",ph:"110.4167"}]
+  };
+  function renderFields(){
+    const k = $("qrKind").value;
+    $("qrFields").innerHTML = kinds[k].map(f=>{
+      let inp;
+      if(f.select) inp = `<select data-f="${f.id}">${f.select.map(o=>`<option>${o}</option>`).join("")}</select>`;
+      else if(f.area) inp = `<textarea data-f="${f.id}" placeholder="${f.ph||""}"></textarea>`;
+      else inp = `<input data-f="${f.id}" type="${f.type||"text"}" placeholder="${f.ph||""}">`;
+      return `<label>${f.label}</label>${inp}`;
+    }).join("");
+  }
+  function val(id){ const e=document.querySelector(`#qrFields [data-f="${id}"]`); return e?e.value.trim():""; }
+
+  function buildQrText(){
+    const k = $("qrKind").value;
+    const esc = s => s.replace(/([\\;,:"])/g,"\\$1");
+    switch(k){
+      case "text": return val("v");
+      case "email": {
+        if(!val("to")) return "";
+        const p=[]; if(val("sub")) p.push("subject="+encodeURIComponent(val("sub")));
+        if(val("body")) p.push("body="+encodeURIComponent(val("body")));
+        return "mailto:"+val("to")+(p.length?"?"+p.join("&"):"");
+      }
+      case "phone": return val("tel")?"tel:"+val("tel"):"";
+      case "sms": return val("tel")?"SMSTO:"+val("tel")+":"+val("msg"):"";
+      case "wa": return val("tel")?"https://wa.me/"+val("tel").replace(/\D/g,"")+(val("msg")?"?text="+encodeURIComponent(val("msg")):""):"";
+      case "wifi": {
+        if(!val("ssid")) return "";
+        const enc=val("enc");
+        return `WIFI:T:${enc};S:${esc(val("ssid"))};`+(enc==="nopass"?"":`P:${esc(val("pass"))};`)+(val("hid")==="ya"?"H:true;":"")+";";
+      }
+      case "vcard": {
+        if(!val("name")) return "";
+        const L=["BEGIN:VCARD","VERSION:3.0","FN:"+val("name")];
+        if(val("org")) L.push("ORG:"+val("org"));
+        if(val("title")) L.push("TITLE:"+val("title"));
+        if(val("tel")) L.push("TEL:"+val("tel"));
+        if(val("mail")) L.push("EMAIL:"+val("mail"));
+        if(val("url")) L.push("URL:"+val("url"));
+        if(val("adr")) L.push("ADR:;;"+val("adr")+";;;;");
+        L.push("END:VCARD"); return L.join("\n");
+      }
+      case "geo": {
+        const la=parseFloat(val("lat")), lo=parseFloat(val("lng"));
+        if(isNaN(la)||isNaN(lo)) return "";
+        return `geo:${la},${lo}`;
+      }
+    }
+    return "";
+  }
+
+  /* ---------- UI jenis ---------- */
+  const otherInfo = {
+    datamatrix:{label:"Isi Data Matrix",ph:"Teks apa saja",hint:"Data Matrix menerima teks, angka, dan simbol."},
+    ean13:{label:"Angka EAN-13",ph:"590123412345",hint:"Masukkan 12 digit (digit cek dihitung otomatis) atau 13 digit lengkap."},
+    code128:{label:"Isi Code 128",ph:"ABC-12345",hint:"Code 128 menerima huruf, angka, dan simbol ASCII."}
+  };
+  $("types").addEventListener("click",e=>{
+    const b=e.target.closest("button"); if(!b) return;
+    type=b.dataset.t;
+    [...$("types").children].forEach(x=>x.classList.toggle("on",x===b));
+    $("qrBox").classList.toggle("hidden",type!=="qr");
+    $("otherBox").classList.toggle("hidden",type==="qr");
+    if(type!=="qr"){
+      const o=otherInfo[type];
+      $("otherLabel").textContent=o.label; $("otherText").placeholder=o.ph; $("otherHint").textContent=o.hint;
+      $("hideTextWrap").classList.toggle("hidden",type==="datamatrix");
+    }
+    showErr("");
+  });
+  $("qrKind").addEventListener("change",renderFields);
+  renderFields();
+
+  /* ---------- Gambar tengah (wajib 1:1) ---------- */
+  $("logoFile").addEventListener("change",e=>{
+    const f=e.target.files[0]; if(!f){clearLogo();return;}
+    if(!f.type.startsWith("image/")){showErr("File harus berupa gambar.");clearLogo();return;}
+    const r=new FileReader();
+    r.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        if(img.naturalWidth!==img.naturalHeight){
+          showErr(`Gambar ditolak: ukurannya ${img.naturalWidth}×${img.naturalHeight}. Gunakan gambar berbanding 1:1 (persegi).`);
+          clearLogo(); return;
+        }
+        showErr("");
+        logoData=r.result; $("logoImg").src=logoData; $("logoThumb").classList.remove("hidden");
+      };
+      img.onerror=()=>{showErr("Gambar tidak dapat dibaca.");clearLogo();};
+      img.src=r.result;
+    };
+    r.readAsDataURL(f);
+  });
+  function clearLogo(){ logoData=null; $("logoFile").value=""; $("logoThumb").classList.add("hidden"); }
+  $("logoRemove").addEventListener("click",clearLogo);
+
+  function showErr(m){ const e=$("err"); e.textContent=m; e.style.display=m?"block":"none"; }
+  function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1600); }
+
+  /* ---------- Pembuat SVG ---------- */
+  function makeQrSvg(text){
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+    const ecc = logoData ? "H" : $("ecc").value;
+    const qr = qrcode(0, ecc);
+    qr.addData(text,"Byte"); qr.make();
+    const n=qr.getModuleCount(), m=4, size=n+m*2;
+    const fg=$("fg").value, bg=$("bg").value;
+    let d="";
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) d+=`M${c+m} ${r+m}h1v1h-1z`;
+    let svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${size} ${size}" width="${size*10}" height="${size*10}" shape-rendering="crispEdges">`+
+      `<rect width="${size}" height="${size}" fill="${bg}"/><path d="${d}" fill="${fg}"/>`;
+    if(logoData){
+      const L=n*parseFloat($("logoSize").value), pad=L*0.1, x=(size-L)/2;
+      svg+=`<rect x="${x-pad}" y="${x-pad}" width="${L+pad*2}" height="${L+pad*2}" rx="${pad}" fill="${bg}"/>`+
+           `<image x="${x}" y="${x}" width="${L}" height="${L}" preserveAspectRatio="xMidYMid meet" href="${logoData}" xlink:href="${logoData}"/>`;
+    }
+    return svg+`</svg>`;
+  }
+
+  function makeBwipSvg(bcid,text){
+    const opts={bcid,text,scale:4,paddingwidth:10,paddingheight:10,
+      barcolor:$("fg").value.slice(1),backgroundcolor:$("bg").value.slice(1)};
+    if(bcid!=="datamatrix"){
+      opts.includetext=!$("hideText").checked;
+      opts.textxalign="center";
+      opts.height=18;
+    }
+    return bwipjs.toSVG(opts);
+  }
+
+  /* ---------- Raster JPG/PNG (digambar langsung di kanvas) ---------- */
+  function loadImg(src){
+    return new Promise((res,rej)=>{
+      const i=new Image();
+      i.onload=()=>res(i);
+      i.onerror=()=>rej(new Error("Gambar tengah gagal dimuat."));
+      i.src=src;
+    });
+  }
+  async function qrCanvas(text){
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+    const qr=qrcode(0, logoData?"H":$("ecc").value);
+    qr.addData(text,"Byte"); qr.make();
+    const n=qr.getModuleCount(), m=4, size=n+m*2;
+    const px=Math.max(4,Math.ceil(1024/size)), W=size*px;
+    const cv=document.createElement("canvas"); cv.width=W; cv.height=W;
+    const ctx=cv.getContext("2d");
+    ctx.fillStyle=$("bg").value; ctx.fillRect(0,0,W,W);
+    ctx.fillStyle=$("fg").value;
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) ctx.fillRect((c+m)*px,(r+m)*px,px,px);
+    if(logoData){
+      const img=await loadImg(logoData);
+      const L=n*parseFloat($("logoSize").value)*px, pad=L*0.1, x=(W-L)/2;
+      ctx.fillStyle=$("bg").value;
+      ctx.fillRect(x-pad,x-pad,L+pad*2,L+pad*2);
+      ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+      ctx.drawImage(img,x,x,L,L);
+    }
+    return cv;
+  }
+  async function bwipCanvas(bcid,text){
+    const opts={bcid,text,scale:bcid==="datamatrix"?20:8,
+      barcolor:$("fg").value.slice(1),backgroundcolor:$("bg").value.slice(1)};
+    if(bcid!=="datamatrix"){
+      opts.includetext=!$("hideText").checked;
+      opts.textxalign="center";
+      opts.height=18;
+    }
+    const tmp=document.createElement("canvas");
+    bwipjs.toCanvas(tmp,opts);
+    const pad=Math.round(Math.max(tmp.width,tmp.height)*0.05);
+    const cv=document.createElement("canvas");
+    cv.width=tmp.width+pad*2; cv.height=tmp.height+pad*2;
+    const ctx=cv.getContext("2d");
+    ctx.fillStyle=$("bg").value; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(tmp,pad,pad);
+    return cv;
+  }
+  async function rasterize(canvasFn,fmt){
+    const cv=await canvasFn();
+    const mime=fmt==="jpg"?"image/jpeg":"image/png";
+    const blob=await new Promise(res=>cv.toBlob(res,mime,0.95));
+    if(!blob) throw new Error("Gagal membuat gambar "+fmt.toUpperCase()+".");
+    return {blob,dataUri:cv.toDataURL(mime,0.95)};
+  }
+
+  /* ---------- Hasilkan ---------- */
+  $("go").addEventListener("click",async()=>{
+    showErr("");
+    const fmt=$("fmt").value;
+    let svg, name, canvasFn;
+    try{
+      if(type==="qr"){
+        const t=buildQrText();
+        if(!t){showErr("Isi data QR terlebih dahulu.");return;}
+        svg=makeQrSvg(t); name="kode-qr"; canvasFn=()=>qrCanvas(t);
+      }else{
+        let t=$("otherText").value.trim();
+        if(!t){showErr("Isi data terlebih dahulu.");return;}
+        if(type==="ean13"){
+          if(!/^\d{12}$|^\d{13}$/.test(t)){showErr("EAN-13 harus 12 atau 13 digit angka.");return;}
+          if(t.length===13){
+            const d=t.split("").map(Number);
+            const s=d.slice(0,12).reduce((a,x,i)=>a+x*(i%2?3:1),0);
+            const chk=(10-s%10)%10;
+            if(chk!==d[12]){showErr(`Digit cek salah. Untuk 12 digit pertama, digit ke-13 seharusnya ${chk}.`);return;}
+          }
+        }
+        if(type==="code128" && /[^\x20-\x7E]/.test(t)){showErr("Code 128 hanya mendukung karakter ASCII.");return;}
+        svg=makeBwipSvg(type,t); canvasFn=()=>bwipCanvas(type,t); name=type==="ean13"?"ean-13":type==="code128"?"code-128":"data-matrix";
+      }
+    }catch(err){ showErr("Gagal membuat kode: "+(err&&err.message?err.message:err)); return; }
+
+    try{
+      let blob,dataUri;
+      if(fmt==="svg"){
+        blob=new Blob([svg],{type:"image/svg+xml"});
+        dataUri="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+      }else{
+        const r=await rasterize(canvasFn,fmt); blob=r.blob; dataUri=r.dataUri;
+      }
+      current={svg,canvasFn,blob,dataUri,fmt,filename:`${name}.${fmt}`};
+      const url=fmt==="svg"?dataUri:URL.createObjectURL(blob);
+      $("preview").innerHTML=`<img alt="Hasil" src="${url}">`;
+      $("actions").classList.remove("hidden");
+      $("copyImg").classList.toggle("hidden",!navigator.clipboard||!window.ClipboardItem);
+      $("codeBox").classList.remove("hidden");
+      if(fmt==="svg"){
+        $("codeLabel").textContent="Kode SVG";
+        $("codeOut").value=svg;
+        $("codeHint").textContent="Tempel langsung ke HTML. Gambar tengah sudah tertanam di dalam SVG.";
+      }else{
+        $("codeLabel").textContent="Kode gambar (Base64 data URI)";
+        $("codeOut").value=dataUri;
+        $("codeHint").textContent='Pakai di HTML: <img src="..."> atau di CSS: url(...). Tombol "Salin kode" menyalin tag <img> lengkap.';
+      }
+    }catch(err){ showErr(err.message||"Terjadi kesalahan."); }
+  });
+
+  /* ---------- Aksi hasil ---------- */
+  $("dl").addEventListener("click",()=>{
+    if(!current) return;
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(current.blob); a.download=current.filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  async function copyText(t){
+    try{ await navigator.clipboard.writeText(t); }
+    catch(e){ const ta=$("codeOut"); const old=ta.value; ta.value=t; ta.select(); document.execCommand("copy"); ta.value=old; }
+    toast("Tersalin!");
+  }
+  $("copyCode").addEventListener("click",()=>{
+    if(!current) return;
+    copyText(current.fmt==="svg"?current.svg:`<img src="${current.dataUri}" alt="Kode">`);
+  });
+  $("copyImg").addEventListener("click",async()=>{
+    if(!current) return;
+    try{
+      let blob=current.blob;
+      if(blob.type!=="image/png"){ const r=await rasterize(current.canvasFn,"png"); blob=r.blob; }
+      await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+      toast("Gambar tersalin!");
+    }catch(e){ showErr("Browser tidak mengizinkan menyalin gambar. Gunakan tombol Unduh."); }
+  });
+})();
+</script>
+</body>
+</html>
